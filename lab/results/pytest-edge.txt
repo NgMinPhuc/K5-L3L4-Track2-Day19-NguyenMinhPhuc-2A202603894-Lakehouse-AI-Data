@@ -1,0 +1,44 @@
+/Users/blake/.pyenv/versions/3.11.9/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform darwin -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/blake/.pyenv/versions/3.11.9/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/blake/orca/workspaces/K5-L3L4-Track2-Day19-NguyenMinhPhuc-2A202603894-Lakehouse-AI-Data/dev
+configfile: lab/config/pytest.ini
+plugins: anyio-4.14.2, langsmith-0.16.1, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 20 items
+
+lab/tests/test_edge_cases.py::test_explicit_rollback_creates_separate_catalog_commit PASSED [  5%]
+lab/tests/test_edge_cases.py::test_catalog_cas_rejects_stale_concurrent_writer PASSED [ 10%]
+lab/tests/test_edge_cases.py::test_mrl_embedder_unit_norm_and_valid_dim_bounds PASSED [ 15%]
+lab/tests/test_edge_cases.py::test_rejected_metadata_commit_preserves_winner PASSED [ 20%]
+lab/tests/test_edge_cases.py::test_competing_appends_cannot_overwrite_manifest_list PASSED [ 25%]
+lab/tests/test_edge_cases.py::test_position_delete_does_not_hide_later_row_with_same_key PASSED [ 30%]
+lab/tests/test_edge_cases.py::test_create_existing_table_preserves_data PASSED [ 35%]
+lab/tests/test_frozen.py::test_release_frozen_manifest_matches PASSED    [ 40%]
+lab/tests/test_frozen.py::test_changed_protected_file_is_detected[lab/tests/conftest.py] PASSED [ 45%]
+lab/tests/test_frozen.py::test_changed_protected_file_is_detected[lab/tests/autograder/test_lab.py] PASSED [ 50%]
+lab/tests/test_frozen.py::test_changed_protected_file_is_detected[lab/tools/check_frozen.py] PASSED [ 55%]
+lab/tests/test_frozen.py::test_changed_protected_file_is_detected[docs/guide/index.html] PASSED [ 60%]
+lab/tests/test_frozen.py::test_missing_protected_file_is_detected PASSED [ 65%]
+lab/tests/test_frozen.py::test_learner_code_report_and_results_remain_editable PASSED [ 70%]
+lab/tests/test_frozen.py::test_invalid_manifest_is_rejected[missing] PASSED [ 75%]
+lab/tests/test_frozen.py::test_invalid_manifest_is_rejected[malformed] PASSED [ 80%]
+lab/tests/test_frozen.py::test_invalid_manifest_is_rejected[duplicate] PASSED [ 85%]
+lab/tests/test_frozen.py::test_invalid_manifest_is_rejected[unsafe] PASSED [ 90%]
+lab/tests/test_frozen.py::test_invalid_manifest_is_rejected[omitted] PASSED [ 95%]
+lab/tests/test_frozen.py::test_pytest_stops_before_collection_on_changed_engine PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../.pyenv/versions/3.11.9/lib/python3.11/site-packages/anyio/pytest_plugin.py:14
+  /Users/blake/.pyenv/versions/3.11.9/lib/python3.11/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 20 passed, 1 warning in 0.79s =========================
