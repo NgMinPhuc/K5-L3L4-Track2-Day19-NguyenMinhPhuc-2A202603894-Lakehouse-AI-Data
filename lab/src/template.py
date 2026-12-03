@@ -29,6 +29,21 @@ from lakehouse_engine import (
 RAW_DATA_DIR = Path(__file__).resolve().parent.parent / "raw-data"
 
 
+def _resolve_warehouse_dir(warehouse_dir: Optional[Path]) -> Path:
+    """Return a ready directory for the local Iceberg warehouse."""
+    base_dir = Path(warehouse_dir) if warehouse_dir is not None else Path(tempfile.mkdtemp(prefix="lab19_"))
+    base_dir.mkdir(parents=True, exist_ok=True)
+    return base_dir
+
+
+def _load_chunks_with_hash(filename: str) -> List[Dict[str, Any]]:
+    """Load raw corpus chunks and attach canonical SHA-256 content hashes."""
+    chunks = json.loads((RAW_DATA_DIR / filename).read_text(encoding="utf-8"))
+    for chunk in chunks:
+        chunk["chunk_hash"] = compute_chunk_hash(chunk["text"])
+    return chunks
+
+
 # =============================================================================
 # MILESTONE 1 (Core · 25m — Primary Grading Proof): Time-Travel Proof & Run Manifest
 # =============================================================================
@@ -44,8 +59,15 @@ def build_run_manifest(
     """TODO 1: Construct the reproducibility contract JSON object pinning
     snapshot_id alongside model_id, dimension, prompt_version, and index_version.
     """
-    _ = (run_id, table_name, snapshot_id, model_id, dimension, prompt_version, index_version)
-    return {}
+    return {
+        "run_id": run_id,
+        "table_name": table_name,
+        "snapshot_id": int(snapshot_id),
+        "model_id": model_id,
+        "dimension": int(dimension),
+        "prompt_version": prompt_version,
+        "index_version": index_version,
+    }
 
 
 def run_time_travel_proof(warehouse_dir: Optional[Path] = None) -> Dict[str, Any]:
@@ -72,16 +94,42 @@ def run_time_travel_proof(warehouse_dir: Optional[Path] = None) -> Dict[str, Any
         - historical_chunk_hashes: List[str]
         - read_did_not_rollback: bool
     """
-    _ = warehouse_dir
+    base_dir = _resolve_warehouse_dir(warehouse_dir)
+    catalog = LocalIcebergCatalog(base_dir)
+    table = catalog.create_table("logix.policy_chunks", format_version=2)
+
+    v1_chunks = _load_chunks_with_hash("logix_corpus_v1.json")
+    snap_v1, _ = table.append_rows(v1_chunks)
+
+    manifest = build_run_manifest(
+        run_id="run-v1-repro",
+        table_name="logix.policy_chunks",
+        snapshot_id=snap_v1,
+    )
+    manifest_path = base_dir / "run_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    v2_chunks = _load_chunks_with_hash("logix_corpus_v2_update.json")
+    snap_v2 = table.replace_rows_by_key(v2_chunks, key_field="chunk_id")
+
+    reloaded_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    historical_rows = table.read_rows(snapshot_id=int(reloaded_manifest["snapshot_id"]))
+    current_after = int(table.current_snapshot_id)
+    latest_rows = table.read_rows()
+
+    historical_cod_text = next(r["text"] for r in historical_rows if r["chunk_id"] == "CHUNK-COD-01A")
+    latest_cod_text = next(r["text"] for r in latest_rows if r["chunk_id"] == "CHUNK-COD-01A")
+    historical_chunk_hashes = [r["chunk_hash"] for r in historical_rows]
+
     return {
-        "manifest_path": "",
-        "snap_v1": 0,
-        "snap_v2": 0,
-        "current_snapshot_after_time_travel": -1,
-        "historical_cod_text": "",
-        "latest_cod_text": "",
-        "historical_chunk_hashes": [],
-        "read_did_not_rollback": False,
+        "manifest_path": str(manifest_path),
+        "snap_v1": snap_v1,
+        "snap_v2": snap_v2,
+        "current_snapshot_after_time_travel": current_after,
+        "historical_cod_text": historical_cod_text,
+        "latest_cod_text": latest_cod_text,
+        "historical_chunk_hashes": historical_chunk_hashes,
+        "read_did_not_rollback": (current_after == snap_v2),
     }
 
 
@@ -98,12 +146,31 @@ def run_direct_vs_catalog_drill(warehouse_dir: Optional[Path] = None) -> Dict[st
         - catalog_count_after_write: int
         - catalog_snapshot_advanced: bool
     """
-    _ = warehouse_dir
+    base_dir = _resolve_warehouse_dir(warehouse_dir)
+    catalog = LocalIcebergCatalog(base_dir)
+    table = catalog.create_table("logix.policy_chunks", format_version=2)
+
+    v1_chunks = _load_chunks_with_hash("logix_corpus_v1.json")
+    snap_before, _ = table.append_rows(v1_chunks)
+
+    reader = DirectPathTableReader(table.metadata_path)
+    direct_rows = reader.read_rows()
+
+    recalled_chunks = _load_chunks_with_hash("logix_recalled_chunk.json")
+    direct_write_blocked = False
+    try:
+        reader.write_rows(recalled_chunks)
+    except PermissionError:
+        direct_write_blocked = True
+
+    snap_after, _ = table.append_rows(recalled_chunks)
+    catalog_rows = table.read_rows()
+
     return {
-        "direct_read_count": 0,
-        "direct_write_blocked": False,
-        "catalog_count_after_write": 0,
-        "catalog_snapshot_advanced": False,
+        "direct_read_count": len(direct_rows),
+        "direct_write_blocked": direct_write_blocked,
+        "catalog_count_after_write": len(catalog_rows),
+        "catalog_snapshot_advanced": (snap_after > snap_before and table.current_snapshot_id == snap_after),
     }
 
 
@@ -127,15 +194,39 @@ def run_delete_but_still_there_drill(warehouse_dir: Optional[Path] = None) -> Di
            (`prior_snapshot_readable_after_expire == False`), and verify `recall_file.exists()` is STILL True!
         6. Call `table.remove_orphan_files()` -> verify `physical_file_exists_after_orphan_cleanup == False`.
     """
-    _ = warehouse_dir
+    base_dir = _resolve_warehouse_dir(warehouse_dir)
+    catalog = LocalIcebergCatalog(base_dir)
+    table = catalog.create_table("logix.policy_chunks", format_version=2)
+
+    table.append_rows(_load_chunks_with_hash("logix_corpus_v1.json"))
+    snap_before_delete, recall_file = table.append_rows(_load_chunks_with_hash("logix_recalled_chunk.json"))
+    table.logical_delete(["CHUNK-RECALL-01"])
+
+    present_in_latest = any(r.get("chunk_id") == "CHUNK-RECALL-01" for r in table.read_rows())
+    present_in_prior_snapshot = any(
+        r.get("chunk_id") == "CHUNK-RECALL-01" for r in table.read_rows(snapshot_id=snap_before_delete)
+    )
+    physical_file_exists_after_delete = recall_file.exists()
+
+    table.expire_snapshots(keep_last=1)
+    try:
+        table.read_rows(snapshot_id=snap_before_delete)
+        prior_snapshot_readable_after_expire = True
+    except KeyError:
+        prior_snapshot_readable_after_expire = False
+
+    physical_file_exists_after_expire_before_orphan = recall_file.exists()
+    removed_orphan_files = table.remove_orphan_files()
+    physical_file_exists_after_orphan_cleanup = recall_file.exists()
+
     return {
-        "present_in_latest": True,
-        "present_in_prior_snapshot": False,
-        "physical_file_exists_after_delete": False,
-        "prior_snapshot_readable_after_expire": True,
-        "physical_file_exists_after_expire_before_orphan": False,
-        "physical_file_exists_after_orphan_cleanup": True,
-        "removed_orphan_files": [],
+        "present_in_latest": present_in_latest,
+        "present_in_prior_snapshot": present_in_prior_snapshot,
+        "physical_file_exists_after_delete": physical_file_exists_after_delete,
+        "prior_snapshot_readable_after_expire": prior_snapshot_readable_after_expire,
+        "physical_file_exists_after_expire_before_orphan": physical_file_exists_after_expire_before_orphan,
+        "physical_file_exists_after_orphan_cleanup": physical_file_exists_after_orphan_cleanup,
+        "removed_orphan_files": removed_orphan_files,
     }
 
 
@@ -155,8 +246,30 @@ def reembed_incremental(
     CRITICAL: Preserve ALL prior rows in `existing_embeddings` so old and new vectors
     coexist on separate rows during model/dimension cutover!
     """
-    _ = (chunks, existing_embeddings, embedder, model_id, dimension)
-    return []
+    dim = int(dimension)
+    result = [dict(row) for row in existing_embeddings]
+    existing_keys = {
+        (row["chunk_hash"], row["model_id"], int(row["dimension"]))
+        for row in result
+    }
+
+    for chunk in chunks:
+        chunk_hash = chunk.get("chunk_hash") or compute_chunk_hash(chunk["text"])
+        key = (chunk_hash, model_id, dim)
+        if key in existing_keys:
+            continue
+        result.append(
+            {
+                "chunk_id": chunk.get("chunk_id"),
+                "chunk_hash": chunk_hash,
+                "model_id": model_id,
+                "dimension": dim,
+                "embedding": embedder.embed(chunk["text"], dimension=dim),
+            }
+        )
+        existing_keys.add(key)
+
+    return result
 
 
 def run_hash_keyed_reembed_drill() -> Dict[str, Any]:
@@ -207,12 +320,29 @@ def run_partition_pruning_drill(warehouse_dir: Optional[Path] = None) -> Dict[st
     append each document's chunks into separate data files by depot/region, and verify
     `explain_pruning(region_prefix='HN', depot_id='HN-CG')` skips non-matching files (`files_pruned >= 2`).
     """
-    _ = warehouse_dir
+    base_dir = _resolve_warehouse_dir(warehouse_dir)
+    catalog = LocalIcebergCatalog(base_dir)
+    table = catalog.create_table(
+        "logix.policy_chunks",
+        format_version=2,
+        partition_spec={"depot_buckets": 4, "region_truncate": 2},
+    )
+
+    v1_chunks = _load_chunks_with_hash("logix_corpus_v1.json")
+    grouped: Dict[tuple, List[Dict[str, Any]]] = {}
+    for chunk in v1_chunks:
+        key = (chunk["depot_id"], chunk["region"])
+        grouped.setdefault(key, []).append(chunk)
+
+    for group_rows in grouped.values():
+        table.append_rows(group_rows)
+
+    plan = table.explain_pruning(region_prefix="HN", depot_id="HN-CG")
     return {
-        "total_files": 0,
-        "files_scanned": 0,
-        "files_pruned": 0,
-        "matched_chunk_ids": [],
+        "total_files": plan["total_files"],
+        "files_scanned": plan["files_scanned"],
+        "files_pruned": plan["files_pruned"],
+        "matched_chunk_ids": [r["chunk_id"] for r in plan["matched_rows"]],
     }
 
 
@@ -224,13 +354,25 @@ def run_v2_to_v3_upgrade_drill(warehouse_dir: Optional[Path] = None) -> Dict[str
     perform a logical delete (writing a JSON sidecar simulating a deletion vector) creating snap_v3,
     and verify Time Travel works across BOTH v2 and v3 snapshots.
     """
-    _ = warehouse_dir
+    base_dir = _resolve_warehouse_dir(warehouse_dir)
+    catalog = LocalIcebergCatalog(base_dir)
+    table = catalog.create_table("logix.policy_chunks", format_version=2)
+
+    snap_v2, _ = table.append_rows(_load_chunks_with_hash("logix_corpus_v1.json"))
+    format_version_after_upgrade = table.upgrade_to_v3()
+    snap_v3 = table.logical_delete(["CHUNK-SLA-04B"])
+
+    v2_rows = table.read_rows(snapshot_id=snap_v2)
+    v3_rows = table.read_rows(snapshot_id=snap_v3)
+    puffin_dv_created = any((table.table_dir / "puffin").glob("dv-*.json"))
+    row_ids_present = bool(v3_rows) and all("_row_id" in r for r in v3_rows)
+
     return {
-        "format_version_after_upgrade": 2,
-        "v2_snapshot_count": 0,
-        "v3_snapshot_count": 0,
-        "puffin_dv_created": False,
-        "row_ids_present": False,
+        "format_version_after_upgrade": format_version_after_upgrade,
+        "v2_snapshot_count": len(v2_rows),
+        "v3_snapshot_count": len(v3_rows),
+        "puffin_dv_created": puffin_dv_created,
+        "row_ids_present": row_ids_present,
     }
 
 

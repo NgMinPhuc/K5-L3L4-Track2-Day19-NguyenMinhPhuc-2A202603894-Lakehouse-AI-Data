@@ -1,0 +1,32 @@
+/Users/blake/.pyenv/versions/3.11.9/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform darwin -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/blake/.pyenv/versions/3.11.9/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/blake/orca/workspaces/K5-L3L4-Track2-Day19-NguyenMinhPhuc-2A202603894-Lakehouse-AI-Data/dev
+configfile: lab/config/pytest.ini
+plugins: anyio-4.14.2, langsmith-0.16.1, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 10 items / 2 deselected / 8 selected
+
+lab/tests/autograder/test_lab.py::test_m1_run_manifest_pins_snapshot_model_prompt_and_index PASSED [ 12%]
+lab/tests/autograder/test_lab.py::test_m1_time_travel_reconstructs_v1_from_manifest_without_rollback PASSED [ 25%]
+lab/tests/autograder/test_lab.py::test_m2_direct_path_blocks_writes_and_catalog_commits_atomically PASSED [ 37%]
+lab/tests/autograder/test_lab.py::test_m3_logical_delete_hides_from_latest_but_keeps_prior_snapshot_and_file PASSED [ 50%]
+lab/tests/autograder/test_lab.py::test_m3_expire_snapshots_and_orphan_cleanup_physically_purge_recalled_file PASSED [ 62%]
+lab/tests/autograder/test_lab.py::test_m4_incremental_reembed_only_embeds_changed_content_hashes PASSED [ 75%]
+lab/tests/autograder/test_lab.py::test_m4_vector_coexistence_preserves_old_and_new_mrl_dimensions PASSED [ 87%]
+lab/tests/autograder/test_lab.py::test_m5_partition_pruning_skips_non_matching_depot_and_region_files PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../.pyenv/versions/3.11.9/lib/python3.11/site-packages/anyio/pytest_plugin.py:14
+  /Users/blake/.pyenv/versions/3.11.9/lib/python3.11/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 8 passed, 2 deselected, 1 warning in 0.41s ==================

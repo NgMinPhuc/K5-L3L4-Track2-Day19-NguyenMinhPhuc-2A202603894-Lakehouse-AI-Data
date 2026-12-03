@@ -1,0 +1,26 @@
+/Users/blake/.pyenv/versions/3.11.9/lib/python3.11/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform darwin -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/blake/.pyenv/versions/3.11.9/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/blake/orca/workspaces/K5-L3L4-Track2-Day19-NguyenMinhPhuc-2A202603894-Lakehouse-AI-Data/dev
+configfile: lab/config/pytest.ini
+plugins: anyio-4.14.2, langsmith-0.16.1, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 10 items / 8 deselected / 2 selected
+
+lab/tests/autograder/test_lab.py::test_s1_iceberg_v2_to_v3_upgrade_creates_puffin_dv_and_preserves_time_travel PASSED [ 50%]
+lab/tests/autograder/test_lab.py::test_s1_v2_and_v3_time_travel_diff_matches_deleted_chunk PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../.pyenv/versions/3.11.9/lib/python3.11/site-packages/anyio/pytest_plugin.py:14
+  /Users/blake/.pyenv/versions/3.11.9/lib/python3.11/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 2 passed, 8 deselected, 1 warning in 0.22s ==================
